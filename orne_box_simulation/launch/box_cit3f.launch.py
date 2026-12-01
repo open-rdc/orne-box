@@ -20,10 +20,9 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
-from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
-from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch.substitutions import LaunchConfiguration
 
 def generate_launch_description():
     # パッケージディレクトリの取得
@@ -97,17 +96,6 @@ def generate_launch_description():
         launch_arguments={'use_sim_time': use_sim_time}.items()
     )
 
-    # PointCloud -> LaserScan 変換 (rfans -> /scan)
-    start_rfans_scan_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(bringup_dir, 'rfans_scan.launch.py')
-        ),
-        launch_arguments={'use_sim_time': use_sim_time}.items(),
-        condition=IfCondition(PythonExpression([
-            "'", simulation_lidar, "' == '3d'"
-        ])),
-    )
-
     # LaunchDescriptionの構築
     ld = LaunchDescription()
     
@@ -122,7 +110,6 @@ def generate_launch_description():
     # ロボット関連
     ld.add_action(start_description_cmd)
     ld.add_action(spawn_example_cmd)
-    ld.add_action(start_rfans_scan_cmd)
     
     # テレオペレーション
     ld.add_action(start_teleop_cmd)

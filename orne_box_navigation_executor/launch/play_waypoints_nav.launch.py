@@ -14,7 +14,7 @@ def generate_launch_description():
     config_dir = os.path.join(nav_dir, 'config')
 
     # config/maps/<map_pass>.pcd (ndt_localization)
-    # config/maps/<map_pass>.yaml (emcl2, map_server)
+    # config/maps/<map_pass>.yaml (map_server)
     # config/maps/<map_pass>_keepout.yaml (costmap, 経路計画用) 
     # config/maps/<map_pass>_wait_zone.yaml (待機処理マスク。BinaryFilter 用。無ければ待機処理なし)
     # map_pass = 'tsudanuma/tsudanuma'
@@ -73,10 +73,6 @@ def generate_launch_description():
             description='Full path to PCD map file for ndt_localization'
         ),
         DeclareLaunchArgument(
-            'localization', default_value='ndt',
-            description='Localization method: ndt or emcl2'
-        ),
-        DeclareLaunchArgument(
             'costmap',
             default_value=costmap_data,
             description='Full path to map file to load'
@@ -101,7 +97,6 @@ def generate_launch_description():
             launch_arguments={
                 'map': map_data,
                 'pcd_map': pcd_map_data,
-                'localization': LaunchConfiguration('localization'),
                 'costmap': costmap_data,
                 'use_sim_time': use_sim_time,
                 'use_composition': LaunchConfiguration('use_composition'),

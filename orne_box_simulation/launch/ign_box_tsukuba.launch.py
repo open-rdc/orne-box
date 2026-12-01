@@ -177,12 +177,31 @@ def generate_launch_description():
         launch_arguments={'use_sim_time': use_sim_time}.items()
     )
 
-    # PointCloud -> LaserScan 変換 (rfans -> /scan)
-    start_rfans_scan_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(bringup_dir, 'rfans_scan.launch.py')
-        ),
-        launch_arguments={'use_sim_time': use_sim_time}.items()
+    # PointCloud -> LaserScan 変換 (rfans -> /high_scan, 待機処理の範囲内の PolygonStop 用)
+    # 実機は orne_box_bringup の rfans.launch.py で起動する。パラメータはそちらと合わせること
+    start_rfans_high_scan_cmd = Node(
+        package='pointcloud_to_laserscan',
+        executable='pointcloud_to_laserscan_node',
+        name='rfans_high_scan',
+        remappings=[
+            ('cloud_in', 'surestar_points'),
+            ('scan', 'high_scan'),
+        ],
+        parameters=[{
+            'target_frame': 'base_link',   # 高さを地面 (base_link) 基準にする
+            'transform_tolerance': 0.1,
+            'min_height': 0.85,   # コース上の静止障害物 (wp 182〜183 の間のもので約 0.70 m) + 0.15 m
+            'max_height': 1.8,
+            'angle_min': -3.1415,
+            'angle_max': 3.1415,
+            'angle_increment': 0.0087,
+            'scan_time': 0.1,
+            'range_min': 0.3,
+            'range_max': 4.0,
+            'use_inf': True,
+            'inf_epsilon': 1.0,
+            'use_sim_time': use_sim_time,
+        }],
     )
 
     # LaunchDescriptionの構築
@@ -216,7 +235,7 @@ def generate_launch_description():
     ld.add_action(start_camera_follow_cmd)
 
     # センサー処理
-    ld.add_action(start_rfans_scan_cmd)
+    ld.add_action(start_rfans_high_scan_cmd)
 
     # テレオペレーション
     ld.add_action(start_teleop_cmd)

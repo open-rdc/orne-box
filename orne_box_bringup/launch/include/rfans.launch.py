@@ -31,7 +31,7 @@ def generate_launch_description():
             {'rps': 10},
             {'pcap': ''},
             {'data_level': 3},
-            {'u nbbbbbbbbbbbse_double_echo': False},
+            {'use_double_echo': False},
             {'read_fast': read_fast},
             {'read_once': read_once},
             {'repeat_delay': repeat_delay},
@@ -77,6 +77,33 @@ def generate_launch_description():
         ]
     )
 
+    # rfans の点群から、高さのあるもの (人・他チームのロボット) だけが映る /high_scan を作る。
+    # 待機処理の範囲内で collision_monitor の PolygonStop が使う。低い静止障害物は映らない高さで切り、
+    # obstacle_layer (/low_scan) で避けさせる (sim は ign_box_tsukuba.launch.py に同じ設定がある)
+    high_scan_node = launch_ros.actions.Node(
+        package='pointcloud_to_laserscan',
+        executable='pointcloud_to_laserscan_node',
+        name='rfans_high_scan',
+        remappings=[
+            ('cloud_in', 'surestar_points'),
+            ('scan', 'high_scan'),
+        ],
+        parameters=[{
+            'target_frame': 'base_link',   # 高さを地面 (base_link) 基準にする
+            'transform_tolerance': 0.1,
+            'min_height': 0.85,   # コース上の静止障害物 (wp 182〜183 の間のもので約 0.70 m) + 0.15 m
+            'max_height': 1.8,
+            'angle_min': -3.1415,
+            'angle_max': 3.1415,
+            'angle_increment': 0.0087,
+            'scan_time': 0.1,
+            'range_min': 0.3,
+            'range_max': 4.0,
+            'use_inf': True,
+            'inf_epsilon': 1.0,
+        }],
+    )
+
     return launch.LaunchDescription([
         launch.actions.DeclareLaunchArgument('namespace', default_value=namespace),
         launch.actions.DeclareLaunchArgument('output', default_value=output),
@@ -88,7 +115,8 @@ def generate_launch_description():
         launch.actions.DeclareLaunchArgument('repeat_delay', default_value=repeat_delay),
         rfans_driver_node,
         calculation_node,
-        cloud_process_node
+        cloud_process_node,
+        high_scan_node,
     ])
 
 if __name__ == '__main__':

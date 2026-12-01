@@ -12,8 +12,9 @@
          option, but use the 2D sensor for navigation on GPU-less systems. -->
     <xacro:if value="${'$(arg simulation_lidar)' == '3d'}">
       <xacro:include filename="$(find velodyne_description)/urdf/VLP-16.urdf.xacro"/>
+      <!-- rfans の実測位置 (-0.09, 0, 0.8048)。VLP-16 マクロは取り付け位置から 0.0377 m 上を surestar にするので z は 0.8048 - 0.0377 (旧 -0.12 0 0.60) -->
       <xacro:VLP-16 parent="base_link" name="surestar" topic="/surestar_points" organize_cloud="false" hz="10" samples="440" gpu="true">
-        <origin xyz="-0.12 0 0.60" rpy="0 0 0"/>
+        <origin xyz="-0.09 0 0.7671" rpy="0 0 0"/>
       </xacro:VLP-16>
     </xacro:if>
 
@@ -37,7 +38,7 @@
         </collision>
       </link>
       <joint name="surestar_joint" type="fixed">
-        <origin xyz="-0.12 0 0.60" rpy="0 0 0"/>
+        <origin xyz="-0.09 0 0.8048" rpy="0 0 0"/> <!-- rfans の実測位置 (旧 -0.12 0 0.60) -->
         <parent link="base_link"/>
         <child link="surestar"/>
       </joint>
@@ -115,7 +116,7 @@
       </collision>
     </link>
     <joint name="surestar_joint" type="fixed">
-      <origin xyz="-0.12 0.0 0.6" rpy="0.0 0.0 0.0"/>
+      <origin xyz="-0.09 0.0 0.8048" rpy="0.0 0.0 0.0"/> <!-- rfans の実測位置 (旧 -0.12 0.0 0.6) -->
       <parent link="base_link"/>
       <child link="surestar"/>
     </joint>

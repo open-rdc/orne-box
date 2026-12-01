@@ -4,8 +4,7 @@ from launch import LaunchDescription
 from launch_ros.actions import Node
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, ExecuteProcess, LogInfo
-from launch.conditions import IfCondition
-from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution, PythonExpression
+from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
 
 def generate_launch_description():
@@ -13,9 +12,6 @@ def generate_launch_description():
     ypspur_param = os.path.join(bringup_dir, 'config/ypspur', 'box_v3.param')
     ypspur_coordinator_path = os.path.join(bringup_dir, 'scripts', 'ypspur_coordinator_bridge')
     include_dir = os.path.join(bringup_dir, 'launch/include')
-    localization = LaunchConfiguration('localization')
-    # emcl2 のときだけ rfans の /scan と robot_localization EKF (odom->base_link) を起動する
-    use_emcl2 = IfCondition(PythonExpression(["'", localization, "' == 'emcl2'"]))
 
     # Nodes
     icart_driver_node = Node(
@@ -38,9 +34,6 @@ def generate_launch_description():
 
     # Launch Description
     return LaunchDescription([
-        DeclareLaunchArgument(
-            'localization', default_value='ndt',
-            description='Localization method: ndt or emcl2'),
         LogInfo(msg="Launch ypspur coordinator."),
         ExecuteProcess(cmd=[ypspur_coordinator_path, ypspur_param], shell=True),
         LogInfo(msg="Launch icart_mini_driver node."),
@@ -62,19 +55,7 @@ def generate_launch_description():
         ),
         LogInfo(msg="Launch rfans node."),
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource([include_dir, '/rfans_scan.launch.py']),
-            condition=use_emcl2
-        ),
-        LogInfo(msg="Launch rfans_scan node.", condition=use_emcl2),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource([include_dir, '/robot_localization_ekf.launch.py']),
-            condition=use_emcl2
-        ),
-        LogInfo(msg="Launch robot_localization_ekf node.", condition=use_emcl2),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(
-                os.path.join(include_dir, 'MID360.launch.py')
-            )
+            PythonLaunchDescriptionSource([include_dir, '/MID360.launch.py'])
         ),
         LogInfo(msg="Launch MID360 driver.")
     ])
