@@ -1,26 +1,27 @@
 # Wait zone (BinaryFilter mask) for tsukuba2026 (same origin/resolution as tsukuba2026_keepout.yaml)
-# black (occupied) area: /binary_state = true -> stop zone ON, obstacle_layer OFF
-# wait zone per stop point in waypoints/tsukuba/tsukuba2026.yaml (none for wp 98, 186 and the last waypoint):
-#   bounded by the keepout black and by the stop point along the waypoint yaw (nothing ahead of it; wp 118 and 162 of the current file: up to 0.9 m ahead)
-#   wp 60, 64, 217, 220: 3.2 - 4.0 m behind along the approach path, 0.5 m or more off the opposite route
-#   wp 77, 79, 206, 208: 2.0 m behind, 2.0 m wide
-#   wp 92, 97, 185: from 0.5 m off the stone pillars
-#   wp 120: 1.1 m behind, 0.35 m off the opposite route; wp 164: 3.4 m behind (the opposite route overlaps)
-#   wp 193: whole width up to y 121.0, then west of the northward path only (the opposite route overlaps)
-#   wp 60: x 45.01, y 69.65, yaw 0.432
-#   wp 64: x 73.83, y 72.88, yaw -0.436
-#   wp 77: x 161.92, y 55.54, yaw -0.150
-#   wp 79: x 185.12, y 53.57, yaw -0.026
-#   wp 92: x 282.20, y 111.13, yaw 1.472
-#   wp 97: x 288.10, y 188.46, yaw 1.596
-#   wp 120: x 488.96, y 132.71, yaw -1.638
-#   wp 164: x 490.14, y 122.10, yaw 1.567
-#   wp 185: x 319.95, y 200.23, yaw 3.125
-#   wp 193: x 281.98, y 119.46, yaw -1.657
-#   wp 206: x 191.92, y 51.81, yaw 3.125
-#   wp 208: x 169.15, y 53.23, yaw 3.125
-#   wp 217: x 83.76, y 63.93, yaw 2.596
-#   wp 220: x 53.15, y 70.88, yaw -2.664
+# black (occupied) area: /binary_state = true -> PolygonStop (high_scan) ON, no BackUp in recovery
+# wait zone per stop point in waypoints/tsukuba/tsukuba2026.yaml (none for wp 97, 182 and the last waypoint):
+#   along the approach path from up to 6.0 m behind (not past the previous stop point) to 0.3 m ahead of the stop point,
+#   up to 2.5 m from the path, without the cells
+#   - in the keepout black, within 1.0 m of another part of the route, or closer to it than to the own path
+#   - where tsukuba2026.pcd points touch the footprint + 0.15 m (0.25 - 1.8 m above ground)
+#     or PolygonStop (0.85 - 1.8 m above ground) with the robot facing along the path
+#   (the zones of the earlier version are kept, except where they were more than 0.3 m ahead of the stop point)
+#   (then adjusted by hand: shorter behind some stop points, cells added / removed near wp 90 - 191)
+#   wp 58: x 44.24, y 69.56, yaw 0.432
+#   wp 62: x 73.86, y 72.93, yaw -0.436
+#   wp 75: x 161.05, y 55.87, yaw -0.150
+#   wp 77: x 184.76, y 53.72, yaw -0.026
+#   wp 90: x 281.76, y 111.16, yaw 1.472
+#   wp 96: x 288.45, y 188.28, yaw 1.479
+#   wp 119: x 489.19, y 132.31, yaw -1.638
+#   wp 161: x 490.34, y 122.09, yaw 1.567
+#   wp 181: x 319.52, y 200.57, yaw 3.125
+#   wp 191: x 280.64, y 120.29, yaw -1.657
+#   wp 204: x 192.56, y 51.59, yaw 3.125
+#   wp 206: x 168.77, y 53.17, yaw 3.125
+#   wp 215: x 84.77, y 63.80, yaw 2.596
+#   wp 218: x 52.83, y 70.84, yaw -2.664
 image: tsukuba2026_wait_zone.pgm
 mode: trinary
 resolution: 0.1
