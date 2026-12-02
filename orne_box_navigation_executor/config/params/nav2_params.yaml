@@ -193,7 +193,7 @@ global_costmap:
         max_obstacle_height: 100.0
         observation_sources: scan
         scan:
-          topic: /low_scan
+          topic: /avoid_scan   # /low_scan から待機範囲の中の背の高い物を除いたもの (wait_zone_scan_filter)
           obstacle_max_range: 2.5 # kuams (旧: 10.0)
           obstacle_min_range: 0.0
           raytrace_max_range: 3.0 # kuams (旧: 11.0)
@@ -261,7 +261,7 @@ local_costmap:
         max_obstacle_height: 100.0
         observation_sources: scan
         scan:
-          topic: /low_scan
+          topic: /avoid_scan   # /low_scan から待機範囲の中の背の高い物を除いたもの (wait_zone_scan_filter)
           obstacle_max_range: 3.5
           obstacle_min_range: 0.0
           raytrace_max_range: 4.0
@@ -413,14 +413,13 @@ collision_monitor:
     polygons: ["PolygonStop", "PolygonSlow"]
     PolygonStop:
       type: "polygon"
-      points: [1.6, 0.5, 1.6, -0.5, 0.6, -0.5, 0.6, 0.5]
+      points: [2.0, 0.5, 2.0, -0.5, 0.6, -0.5, 0.6, 0.5]
       action_type: "stop"
       max_points: 3
       visualize: True
       polygon_pub_topic: "polygon_stop"
-      enabled: False
-      enabled_topic: "/binary_state"
-      sources_names: ["high_scan"]   # ポリゴンごとのセンサー指定 (navigation2 fork で追加。Jazzy 以降と同じ名前)
+      enabled: True
+      sources_names: ["stop_scan"]   # ポリゴンごとのセンサー指定 (navigation2 fork で追加。Jazzy 以降と同じ名前)
     # 機体前端 (x=0.6) から前方 2.0m・左右 0.7m の範囲に障害物があれば速度を 0.5 倍にする (左右 旧: 0.5m)
     PolygonSlow:
       type: "polygon"
@@ -432,15 +431,35 @@ collision_monitor:
       polygon_pub_topic: "polygon_slowdown"
       enabled: True
       sources_names: ["low_scan"]
-    observation_sources: ["low_scan", "high_scan"]
+    observation_sources: ["low_scan", "stop_scan"]
     low_scan:
       type: "scan"
       topic: "/low_scan"
       enabled: True
-    high_scan:
+    stop_scan:
       type: "scan"
-      topic: "/high_scan"
+      topic: "/stop_scan"
       enabled: True
+
+wait_zone_scan_filter:
+  ros__parameters:
+    use_sim_time: False
+    low_scan_topic: "/low_scan"
+    high_scan_topic: "/high_scan"
+    mask_topic: "/binary_filter_mask"
+    avoid_scan_topic: "/avoid_scan"
+    stop_scan_topic: "/stop_scan"
+    global_frame: "map"
+    mask_threshold: 50.0     # マスクの値がこれより大きい格子が範囲の中 (binary_filter の flip_threshold と同じ)
+    # /stop_scan の点からこの距離 [m] 以内の /low_scan の点を除く。止まる対象は人 (肩幅 0.4〜0.5 m) なので、
+    # high_scan に映らない横の面の点も除けるようにする (0.5 m 角の箱で最大 0.55 m 離れた点が残った。旧: 0.35)
+    match_radius: 0.6
+    high_scan_timeout: 0.3   # /low_scan と時刻がこれ以上 [s] 離れた /high_scan は使わない
+    # BinaryFilter の escape 中 (ロボットが範囲の中なのに /binary_state が false) は分けずに通し、
+    # 置いたままの背の高い物をコストマップで避けて抜けられるようにする (ロボットがその範囲を出るまで)
+    binary_state_topic: "/binary_state"
+    robot_frame: "base_link"
+    escape_detect_time: 0.5  # 範囲の中で /binary_state が false のまま、この時間 [s] で escape とみなす
 
 # ---- ndt_localization ----
 # bringup_launch.py はこのファイルを ndt_localization.launch.py の全 *_param_path に渡す。

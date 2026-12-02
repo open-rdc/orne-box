@@ -8,6 +8,7 @@
 #     or PolygonStop (0.85 - 1.8 m above ground) with the robot facing along the path
 #   (the zones of the earlier version are kept, except where they were more than 0.3 m ahead of the stop point)
 #   (then adjusted by hand: shorter behind some stop points, cells added / removed near wp 90 - 191)
+#   (cells within 0.3 m of the pole at x 40.5, y 71.1 (just after wp 57) removed, so that it is not seen as a person in the zone)
 #   wp 58: x 44.24, y 69.56, yaw 0.432
 #   wp 62: x 73.86, y 72.93, yaw -0.436
 #   wp 75: x 161.05, y 55.87, yaw -0.150

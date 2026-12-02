@@ -286,6 +286,16 @@ def generate_launch_description():
             ],
         ),
 
+        Node(
+            package='wait_zone_scan_filter',
+            executable='wait_zone_scan_filter',
+            name='wait_zone_scan_filter',
+            output='screen',
+            respawn=use_respawn,
+            respawn_delay=2.0,
+            parameters=[configured_params],
+            remappings=remappings),
+
         # BinaryFilter: mask + filter info servers.
         # Separate lifecycle manager so that a missing mask does not block the nav2 stack.
         GroupAction(

@@ -80,11 +80,11 @@ Visualization Manager:
       Max Intensity: 0
       Min Color: 0; 0; 0
       Min Intensity: 0
-      Name: LaserScan (/low_scan)
+      Name: LaserScan (/avoid_scan)
       Position Transformer: XYZ
       Selectable: true
       Size (Pixels): 3
-      Size (m): 0.05
+      Size (m): 0.3
       Style: Flat Squares
       Topic:
         Depth: 5
@@ -92,7 +92,7 @@ Visualization Manager:
         Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Best Effort
-        Value: /low_scan
+        Value: /avoid_scan
       Use Fixed Frame: true
       Use rainbow: true
       Value: true
@@ -114,11 +114,11 @@ Visualization Manager:
       Max Intensity: 0
       Min Color: 0; 0; 0
       Min Intensity: 0
-      Name: LaserScan (/high_scan)
+      Name: LaserScan (/stop_scan)
       Position Transformer: XYZ
       Selectable: true
       Size (Pixels): 5
-      Size (m): 0.08
+      Size (m): 0.3
       Style: Flat Squares
       Topic:
         Depth: 5
@@ -126,7 +126,7 @@ Visualization Manager:
         Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Best Effort
-        Value: /high_scan
+        Value: /stop_scan
       Use Fixed Frame: true
       Use rainbow: true
       Value: true
