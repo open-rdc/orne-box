@@ -9,20 +9,30 @@
 #   (the zones of the earlier version are kept, except where they were more than 0.3 m ahead of the stop point)
 #   (then adjusted by hand: shorter behind some stop points, cells added / removed near wp 90 - 191)
 #   (cells within 0.3 m of the pole at x 40.5, y 71.1 (just after wp 57) removed, so that it is not seen as a person in the zone)
-#   wp 58: x 44.24, y 69.56, yaw 0.432
-#   wp 62: x 73.86, y 72.93, yaw -0.436
+#   (shortened to 4.0 m behind the stop point along the path, except wp 58, 90, 96, 181 and 191)
+#   (regenerated from scratch for the stop points below with the rules above (4.0 m behind, 6.0 m for wp 58, 90, 96, 181 and 191),
+#    measured along the actual path of run 38 (localization) instead of the waypoint lines, and 0.6 m (instead of 1.0 m)
+#    from the actual path of another part of the route; the earlier zones are not kept, except that the cells removed
+#    by hand on Dec 3 stay removed)
+#   (the cells near tsukuba2026.pcd points are no longer removed; instead the cells within 0.2 m of the keepout black are removed:
+#    the static obstacles around the zones are drawn in the keepout, so that their points never fall in the zone
+#    and wait_zone_scan_filter does not pass them to /stop_scan)
+#   (the zone of wp 218 was removed by hand on Dec 3, then made again with the same rules; it is small (x 52.7 - 56.8, y 70.3 - 72.1)
+#    because the path to wp 218 is within 0.1 - 0.5 m of the path to wp 59 - 60)
+#   wp 58: x 43.73, y 69.53, yaw 0.198
+#   wp 62: x 72.84, y 73.36, yaw -0.521
 #   wp 75: x 161.05, y 55.87, yaw -0.150
-#   wp 77: x 184.76, y 53.72, yaw -0.026
-#   wp 90: x 281.76, y 111.16, yaw 1.472
-#   wp 96: x 288.45, y 188.28, yaw 1.479
-#   wp 119: x 489.19, y 132.31, yaw -1.638
-#   wp 161: x 490.34, y 122.09, yaw 1.567
-#   wp 181: x 319.52, y 200.57, yaw 3.125
-#   wp 191: x 280.64, y 120.29, yaw -1.657
+#   wp 77: x 184.54, y 53.73, yaw -0.026
+#   wp 90: x 281.32, y 111.04, yaw 1.472
+#   wp 96: x 288.43, y 188.03, yaw 1.479
+#   wp 119: x 489.16, y 133.61, yaw -1.638
+#   wp 161: x 490.35, y 121.53, yaw 1.567
+#   wp 181: x 319.66, y 200.41, yaw 3.125
+#   wp 191: x 280.64, y 120.50, yaw -1.657
 #   wp 204: x 192.56, y 51.59, yaw 3.125
-#   wp 206: x 168.77, y 53.17, yaw 3.125
-#   wp 215: x 84.77, y 63.80, yaw 2.596
-#   wp 218: x 52.83, y 70.84, yaw -2.664
+#   wp 206: x 169.08, y 53.09, yaw 3.125
+#   wp 215: x 85.07, y 63.59, yaw 2.397
+#   wp 218: x 53.25, y 71.07, yaw -2.664
 image: tsukuba2026_wait_zone.pgm
 mode: trinary
 resolution: 0.1

@@ -172,6 +172,27 @@ Visualization Manager:
         Value: /binary_filter_mask_updates
       Use Timestamp: false
       Value: true
+    - Alpha: 0.35
+      Class: rviz_default_plugins/Map
+      Color Scheme: costmap
+      Draw Behind: true
+      Enabled: true
+      Name: SpeedFilterMask
+      Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /speed_filter_mask
+      Update Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /speed_filter_mask_updates
+      Use Timestamp: false
+      Value: true
     - Alpha: 1
       Class: rviz_default_plugins/Polygon
       Color: 220; 0; 0

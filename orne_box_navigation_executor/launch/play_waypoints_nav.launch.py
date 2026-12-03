@@ -17,9 +17,10 @@ def generate_launch_description():
     # config/maps/<map_pass>.yaml (map_server)
     # config/maps/<map_pass>_keepout.yaml (costmap, 経路計画用) 
     # config/maps/<map_pass>_wait_zone.yaml (待機処理マスク。BinaryFilter 用。無ければ待機処理なし)
+    # config/maps/<map_pass>_speed.yaml (速度制限マスク。SpeedFilter 用。無ければ速度制限なし)
     # map_pass = 'tsudanuma/tsudanuma'
     # WAYPOINT_PATH = 'tsudanuma/tsudanuma'
-    map_pass = 'tsudanuma/cit3f'  # (旧: 'tsukuba/tsukuba2026')
+    map_pass = 'tsukuba/tsukuba2026'  # (cit3f: 'tsudanuma/cit3f')
     WAYPOINT_PATH = 'tsukuba/tsukuba2026'
 
     bt_file_name ='navigate_to_pose_w_replanning_and_recovery.xml' # 旧: navigate_w_replanning_and_recovery.xml
@@ -27,6 +28,7 @@ def generate_launch_description():
     map_yaml = os.path.join(config_dir, 'maps', map_pass + '.yaml')
     keepout_yaml = os.path.join(config_dir, 'maps', map_pass + '_keepout.yaml')
     wait_zone_yaml = os.path.join(config_dir, 'maps', map_pass + '_wait_zone.yaml')
+    speed_yaml = os.path.join(config_dir, 'maps', map_pass + '_speed.yaml')
     map_data = LaunchConfiguration('map', default=map_yaml)
     costmap_data = LaunchConfiguration('costmap', default=LaunchConfiguration(
         'mask', default=keepout_yaml))
@@ -86,6 +88,12 @@ def generate_launch_description():
             default_value=wait_zone_yaml if os.path.isfile(wait_zone_yaml) else '',
             description='Wait zone mask yaml for the BinaryFilter (default: <map>_wait_zone.yaml if it exists). '
                         'Empty disables the binary filter servers'
+        ),
+        DeclareLaunchArgument(
+            'speed_mask',
+            default_value=speed_yaml if os.path.isfile(speed_yaml) else '',
+            description='Speed limit mask yaml for the SpeedFilter (default: <map>_speed.yaml if it exists). '
+                        'Empty disables the speed filter servers'
         ),
         DeclareLaunchArgument(
             'waypoint_path',
