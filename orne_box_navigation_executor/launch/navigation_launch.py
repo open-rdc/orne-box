@@ -65,7 +65,7 @@ def generate_launch_description():
             param_rewrites=param_substitutions,
             convert_types=True),
         allow_substs=True)
-    
+
     # configured_params = RewrittenYaml(
     #         source_file=params_file,
     #         root_key=namespace,
@@ -96,7 +96,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'use_composition', default_value='False',
             description='Use composed bringup if True'),
-        
+
         DeclareLaunchArgument(
             'container_name', default_value='nav2_container',
             description='the name of conatiner that nodes will load in if use composition'),
@@ -190,15 +190,7 @@ def generate_launch_description():
                 respawn_delay=2.0,
                 parameters=[configured_params],
                 remappings=remappings +
-                        [('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', 'cmd_vel_raw')]),
-            Node(
-                package='prestop',
-                executable='prestop_node',
-                name='prestop_node',
-                output='screen',
-                respawn=use_respawn,
-                respawn_delay=2.0,
-                parameters=[configured_params]),
+                        [('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', 'cmd_vel')]),
             Node(
                 package='nav2_lifecycle_manager',
                 executable='lifecycle_manager',
@@ -265,7 +257,7 @@ def generate_launch_description():
                     name='velocity_smoother',
                     parameters=[configured_params],
                     remappings=remappings +
-                            [('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', 'cmd_vel_raw')]),
+                            [('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', 'cmd_vel')]),
                 ComposableNode(
                     package='nav2_lifecycle_manager',
                     plugin='nav2_lifecycle_manager::LifecycleManager',
@@ -283,13 +275,4 @@ def generate_launch_description():
                     remappings=[('map', 'map_for_costmap')]),
             ],
         ),
-        Node(
-            package='prestop',
-            executable='prestop_node',
-            name='prestop_node',
-            output='screen',
-            respawn=use_respawn,
-            respawn_delay=2.0,
-            parameters=[configured_params],
-            condition=IfCondition(use_composition)),
     ])
