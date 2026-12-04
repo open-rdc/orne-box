@@ -184,7 +184,10 @@ global_costmap:
       footprint: "[ [-0.23, -0.3], [-0.23, 0.3], [0.51, 0.3], [0.51, -0.3] ]" # URDF の外形 + 約 5 cm (旧: 前 0.6 / 後 -0.3)
       resolution: 0.1
       track_unknown_space: true
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "elevation_layer", "inflation_layer"]
+      elevation_layer:
+        plugin: "nav2_elevation_difference_costmap_plugin::ElevationLayer"
+        enabled: True
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
@@ -235,7 +238,10 @@ local_costmap:
       height: 8 # kuams (旧: 10)
       resolution: 0.05 # kuams (旧: 0.1)
       footprint: "[ [-0.23, -0.3], [-0.23, 0.3], [0.51, 0.3], [0.51, -0.3] ]" # URDF の外形 + 約 5 cm (旧: 前 0.6 / 後 -0.3)
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "elevation_layer", "inflation_layer"]
+      elevation_layer:
+        plugin: "nav2_elevation_difference_costmap_plugin::ElevationLayer"
+        enabled: True
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_topic: /map_for_costmap
