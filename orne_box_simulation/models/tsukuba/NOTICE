@@ -1,0 +1,25 @@
+このモデル (models/tsukuba 配下のメッシュ・model.sdf・model.config・テクスチャ) および world/tsukuba.sdf は、
+以下の点群地図を地形・構造物メッシュに変換・改変したもので、地面テクスチャには国土地理院の航空写真も使っています。
+
+  元データ : map_tc26_gnss_ise-robotics (Tsukuba Challenge 2026 Course, GNSS map)
+  提供     : ISE Robotics
+  入手元   : https://github.com/raucha/tc-datasets/tree/add-map
+  ライセンス: CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)
+
+主な改変: ボクセル化・メッシュ化、ノイズ除去、経路沿いの地形平滑化と低い障害物の除去、柱の実寸直方体への置換。
+
+地面テクスチャ (materials/textures/tsukuba_aerial.jpg, 0.05 m/px, 13800x7800)
+  国土地理院の航空写真と、点群の地面点の反射強度から作ったもので、白線・路面標示などの細部は反射強度から足しています。
+  航空写真
+    出典     : 国土地理院 地理院タイル (全国最新写真 (シームレス))
+               https://maps.gsi.go.jp/development/ichiran.html
+  点群 (反射強度の細部に使用)
+    元データ : map_tc26_gnss_ise-robotics の高密度点群 cleaned_dense_2p5cm_tsukuba_jgd2024_intensity.pcd (2.5 cm)
+    提供     : ISE Robotics
+    入手元   : https://github.com/raucha/tc-datasets/tree/add-map
+    ライセンス: CC BY-NC-SA 4.0
+  生成方法: 航空写真を 0.05 m/px に拡大し、点群との位置ずれを補正したうえで、地面点の反射強度の高周波成分を
+  写真の明度に足しています (改変物)。scripts/make_tsukuba_aerial.py [DENSE_PCD] で作ります。
+
+本モデルおよび world/tsukuba.sdf は CC BY-NC-SA 4.0 で提供します (全文は同ディレクトリの LICENSE)。
+パッケージ内のその他のコードには Apache-2.0 が適用されます。

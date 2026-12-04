@@ -5,7 +5,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, GroupAction,
                             IncludeLaunchDescription, SetEnvironmentVariable)
-from launch.conditions import IfCondition, UnlessCondition
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
@@ -19,14 +19,12 @@ def generate_launch_description():
     config_dir = os.path.join(bringup_dir, 'config')
     launch_dir = os.path.join(bringup_dir, 'launch')
 
-    emcl2_dir = get_package_share_directory('emcl2')
-    emcl2_launch_dir = os.path.join(emcl2_dir, 'launch')
-    emcl2_params_file = LaunchConfiguration('emcl2_params_file')
+    ndt_localization_dir = get_package_share_directory('ndt_localization')
+    pcd_map = LaunchConfiguration('pcd_map')
 
     # Create the launch configuration variables
     namespace = LaunchConfiguration('namespace')
     use_namespace = LaunchConfiguration('use_namespace')
-    slam = LaunchConfiguration('slam')
     map_yaml_file = LaunchConfiguration('map')
     costmap_yaml_file = LaunchConfiguration('costmap')
     use_sim_time = LaunchConfiguration('use_sim_time')
@@ -66,11 +64,6 @@ def generate_launch_description():
         default_value='false',
         description='Whether to apply a namespace to the navigation stack')
 
-    declare_slam_cmd = DeclareLaunchArgument(
-        'slam',
-        default_value='False',
-        description='Whether run a SLAM')
-
     declare_map_yaml_cmd = DeclareLaunchArgument(
         'map',
         default_value=map_yaml_file,
@@ -93,10 +86,9 @@ def generate_launch_description():
         default_value=os.path.join(config_dir, 'params', 'nav2_params.yaml'),
         description='Full path to the ROS2 parameters file to use for all launched nodes')
 
-    declare_emcl2_params_file_cmd = DeclareLaunchArgument(
-        'emcl2_params_file',
-        default_value=params_file,
-        description='Full path to the EMCL2 parameters file to use for all launched nodes')
+    declare_pcd_map_cmd = DeclareLaunchArgument(
+        'pcd_map', default_value='',
+        description='Full path to PCD map file for ndt_localization')
 
     declare_autostart_cmd = DeclareLaunchArgument(
         'autostart', default_value='true',
@@ -133,18 +125,10 @@ def generate_launch_description():
             remappings=remappings,
             output='screen'),
 
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(launch_dir, 'slam_launch.py')),
-            condition=IfCondition(slam),
-            launch_arguments={'namespace': namespace,
-                              'use_sim_time': use_sim_time,
-                              'autostart': autostart,
-                              'params_file': params_file}.items()),
         # # use amcl
         # IncludeLaunchDescription(
         #     PythonLaunchDescriptionSource(os.path.join(launch_dir,
         #                                                'localization_launch.py')),
-        #     condition=UnlessCondition(slam),
         #     launch_arguments={'namespace': namespace,
         #                       'map': map_yaml_file,
         #                       'use_sim_time': use_sim_time,
@@ -154,15 +138,40 @@ def generate_launch_description():
         #                       'use_respawn': use_respawn,
         #                       'container_name': 'nav2_container'}.items()
         # ),
-        # # use emcl
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(os.path.join(emcl2_launch_dir,
-                                                       'emcl2.launch.py')),
-            condition=UnlessCondition(slam),
-            launch_arguments={'map': map_yaml_file,
-                              'use_sim_time': use_sim_time,
-                              'params_file': emcl2_params_file}.items()
-        ),
+        # use ndt_localization (uses only the PCD map). map_server serves the keepout map on /map for display
+        # only; costmaps get it from map_server_for_costmap in navigation_launch.py. ndt_localization also
+        # publishes odom->base_link and /odometry/filtered (no robot_localization).
+        GroupAction(
+            actions=[
+                Node(
+                    package='nav2_map_server',
+                    executable='map_server',
+                    name='map_server',
+                    parameters=[{'yaml_filename': costmap_yaml_file,
+                                 'use_sim_time': use_sim_time}],
+                    output='screen'),
+                Node(
+                    package='nav2_lifecycle_manager',
+                    executable='lifecycle_manager',
+                    name='lifecycle_manager_localization',
+                    parameters=[{'use_sim_time': use_sim_time,
+                                 'autostart': True,
+                                 'node_names': ['map_server']}],
+                    output='screen'),
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(os.path.join(ndt_localization_dir, 'launch',
+                                                               'ndt_localization.launch.py')),
+                    launch_arguments={
+                        'map_path': pcd_map,
+                        'use_sim_time': PythonExpression(
+                            ["'", use_sim_time, "'.lower()"]),
+                        'rviz': 'false',
+                        # params_file の ndt_localization の各ノードの節を使う
+                        **{f'{node}_param_path': params_file for node in (
+                            'vehicle_velocity_converter', 'imu_corrector', 'gyro_odometer',
+                            'odometry_integrator', 'ndt_scan_matcher', 'ekf_localizer',
+                            'pose_initializer')}}.items()),
+            ]),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(launch_dir, 'navigation_launch.py')),
             launch_arguments={'namespace': namespace,
@@ -188,12 +197,11 @@ def generate_launch_description():
     # Declare the launch options
     ld.add_action(declare_namespace_cmd)
     ld.add_action(declare_use_namespace_cmd)
-    ld.add_action(declare_slam_cmd)
     ld.add_action(declare_map_yaml_cmd)
     ld.add_action(declare_costmap_yaml_cmd)
     ld.add_action(declare_use_sim_time_cmd)
     ld.add_action(declare_params_file_cmd)
-    ld.add_action(declare_emcl2_params_file_cmd)
+    ld.add_action(declare_pcd_map_cmd)
     ld.add_action(declare_autostart_cmd)
     ld.add_action(declare_use_composition_cmd)
     ld.add_action(declare_use_respawn_cmd)
