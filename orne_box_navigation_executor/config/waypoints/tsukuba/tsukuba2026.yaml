@@ -1,3 +1,10 @@
+arrival_services:
+  A: /mission/control_A
+  B: /mission/control_B
+  B1: /mission/control_B1
+  B2: /mission/control_B2
+  C: /mission/control_C
+  D: /mission/control_D
 waypoints:
   - x: 15.544496536254883
     y: 2.918910503387451
@@ -398,14 +405,20 @@ waypoints:
     z: 0.0
     yaw: -0.06816894720436198
     stop: true
+    on_arrival_task: B1
+    on_arrival_action: start
   - x: 306.6741943359375
     y: 191.7882537841797
     z: 0.0
     yaw: 0.5963615790382543
+    on_arrival_task: B1
+    on_arrival_action: stop
   - x: 314.6388854980469
     y: 195.2665557861328
     z: 0.0
     yaw: 0.44961143690839384
+    on_arrival_task: D
+    on_arrival_action: start
   - x: 320.8599853515625
     y: 197.5798797607422
     z: 0.0
@@ -742,10 +755,14 @@ waypoints:
     z: 0.0
     yaw: 3.1250813881654067
     stop: true
+    on_arrival_task: B2
+    on_arrival_action: start
   - x: 285.2702941894531
     y: 195.05880737304688
     z: 0.0
     yaw: -2.4464100127282533
+    on_arrival_task: B2
+    on_arrival_action: stop
   - x: 284.93792724609375
     y: 191.0077667236328
     z: 0.0
