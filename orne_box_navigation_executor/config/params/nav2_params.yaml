@@ -1,72 +1,15 @@
-# つくば用 (tsukuba_1009_map + tsukuba_1003_short で調整)
-# /scan の最小距離 5m は pointcloud_to_laserscan.launch.py の range_min で設定している
-emcl2:
-  ros__parameters:
-    odom_freq: 20
-    transform_tolerance: 0.2
-    global_frame_id: "map"
-    odom_frame_id: "odom"
-    base_frame_id: "base_link"
-    footprint_frame_id: "base_link"
-    laser_min_range: 0.0
-    laser_max_range: 100000000.0
-    scan_increment: 1
-    initial_pose_x: 0.0
-    initial_pose_y: 0.0
-    initial_pose_a: 0.0
-    num_particles: 500
-    alpha_threshold: 0.5
-    expansion_radius_position: 0.05
-    expansion_radius_orientation: 0.1
-    extraction_rate: 0.1
-    range_threshold: 0.3
-    sensor_reset: false
-    odom_fw_dev_per_fw: 0.19
-    odom_fw_dev_per_rot: 0.0001
-    odom_rot_dev_per_fw: 0.13
-    odom_rot_dev_per_rot: 0.2
-    laser_likelihood_max_dist: 0.2
-
-# 津田沼用 (pointcloud_to_laserscan.launch.py の range_min も 0.3 に戻すこと)
-# emcl2:
-#   ros__parameters:
-#     odom_freq: 20
-#     transform_tolerance: 0.2
-#     global_frame_id: "map"
-#     odom_frame_id: "odom"
-#     base_frame_id: "base_link"
-#     footprint_frame_id: "base_link"
-#     laser_min_range: 0.0
-#     laser_max_range: 100000000.0
-#     scan_increment: 1
-#     initial_pose_x: 0.0
-#     initial_pose_y: 0.0
-#     initial_pose_a: 0.0
-#     num_particles: 500
-#     alpha_threshold: 0.5
-#     expansion_radius_position: 0.1
-#     expansion_radius_orientation: 0.2
-#     extraction_rate: 0.1
-#     range_threshold: 0.3
-#     sensor_reset: false
-#     odom_fw_dev_per_fw: 0.19
-#     odom_fw_dev_per_rot: 0.01
-#     odom_rot_dev_per_fw: 0.13
-#     odom_rot_dev_per_rot: 0.2
-#     laser_likelihood_max_dist: 0.8
-
 bt_navigator:
   ros__parameters:
     use_sim_time: False
     global_frame: map
     robot_base_frame: base_link
     odom_topic: /odom
-    # SmoothPath + RoundRobin recovery (Spin/Wait/BackUp) 付きBTへ変更
+    # SmoothPath + RoundRobin recovery (Clear/Wait) 付きBTへ変更 (BackUp は外した)
     default_nav_to_pose_bt_xml: /home/takumi/ros2_ws/src/orne-box/orne_box_navigation_executor/config/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml
     default_nav_through_poses_bt_xml: /home/takumi/ros2_ws/src/orne-box/orne_box_navigation_executor/config/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml
     always_reload_bt_xml: false
     bt_loop_duration: 10
-    default_server_timeout: 20
+    default_server_timeout: 200 # (旧: 20) 負荷が高いと planner の受付やグローバルコストマップのクリアが 20 ms に間に合わず、不要なリカバリーに入っていた
     default_cancel_timeout: 50
     waypoint_statuses_blackboard_id: waypoint_statuses
     navigators: ['navigate_to_pose', 'navigate_through_poses']
@@ -103,6 +46,7 @@ bt_navigator:
       - nav2_distance_traveled_condition_bt_node
       - nav2_single_trigger_bt_node
       - nav2_is_battery_low_condition_bt_node
+      - nav2_is_binary_state_inactive_condition_bt_node # BTのIsBinaryStateInactive (待機処理の範囲外でだけBackUp)
       - nav2_navigate_through_poses_action_bt_node
       - nav2_navigate_to_pose_action_bt_node
       - nav2_remove_passed_goals_action_bt_node
@@ -119,11 +63,11 @@ controller_server:
     use_sim_time: False
     controller_frequency: 20.0 # kuams (旧: 10.0)
     use_realtime_priority: true ##CPU
-    publish_zero_velocity: false
+    publish_zero_velocity: true
     min_x_velocity_threshold: 0.001
     min_y_velocity_threshold: 0.5
     min_theta_velocity_threshold: 0.001
-    failure_tolerance: 0.3
+    failure_tolerance: 1.0 # (旧: 0.3) MPPI が一瞬解なしになっただけでリカバリーに入らないように
     odom_topic: "odom"
     odom_duration: 0.3
     progress_checker_plugins: ["progress_checker"] # progress_checker_plugin: "progress_checker" For Humble and older
@@ -134,13 +78,14 @@ controller_server:
     progress_checker:
       plugin: "nav2_controller::SimpleProgressChecker"
       required_movement_radius: 0.5
-      movement_time_allowance: 5.0 # kuams (旧: 20.0)
+      movement_time_allowance: 20.0
     # Goal checker parameters
     goal_checker:
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 1.0
-      yaw_goal_tolerance: 3.14
-      stateful: False
+      xy_goal_tolerance: 0.3
+      # 通過点は sender が switch_radius で先に次を送るので、この判定を使うのは stop 点と最後の点だけ
+      yaw_goal_tolerance: 0.087 # 約 5° (旧: 0.26 = 約 15°, その前は 3.14) stop 点で waypoint の向きにそろえる
+      stateful: True # (旧: False) 一度 xy に入ったら、以後は向きだけで到達を判定する
     # MPPI parameters (kuams/develop より移植。旧DWB設定はgit履歴とbackupを参照)
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
@@ -214,7 +159,9 @@ controller_server:
         cost_weight: 2.0
         offset_from_furthest: 4
         threshold_to_consider: 0.5
-        max_angle_to_furthest: 1.0
+        # 経路の先の点との向きのずれがこれ [rad] 以上で効く。箱の横で止まった後に右へ回り続けて
+        # -30° 前後で止まるのを抑える (旧: 1.0 = 57°)
+        max_angle_to_furthest: 0.5
         forward_preference: true
       # TwirlingCritic:
       #   enabled: true
@@ -230,26 +177,29 @@ global_costmap:
     ros__parameters:
       use_sim_time: False
       map_topic: /map_for_costmap
-      update_frequency: 1.0 # kuams (旧: 3.0)
-      publish_frequency: 1.0 # kuams (旧: 3.0)
+      update_frequency: 2.0 # kuams (旧: 3.0)
+      publish_frequency: 2.0 # kuams (旧: 3.0)
       global_frame: map
       robot_base_frame: base_link
-      footprint: "[ [-0.3, -0.3], [-0.3, 0.3], [0.6, 0.3], [0.6, -0.3] ]"
-      resolution: 0.05 # kuams (旧: 0.1)
+      footprint: "[ [-0.23, -0.3], [-0.23, 0.3], [0.51, 0.3], [0.51, -0.3] ]" # URDF の外形 + 約 5 cm (旧: 前 0.6 / 後 -0.3)
+      resolution: 0.1
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
+        # レイヤ全体の高さ判定 (global_frame の z で判定)。scan の高さ判定とは別にあり、既定 0.0/2.0
+        min_obstacle_height: -100.0
+        max_obstacle_height: 100.0
         observation_sources: scan
         scan:
-          topic: /low_scan
+          topic: /avoid_scan   # /low_scan から待機範囲の中の背の高い物を除いたもの (wait_zone_scan_filter)
           obstacle_max_range: 2.5 # kuams (旧: 10.0)
           obstacle_min_range: 0.0
           raytrace_max_range: 3.0 # kuams (旧: 11.0)
           raytrace_min_range: 0.0
-          max_obstacle_height: 2.0
-          min_obstacle_height: 0.0
+          max_obstacle_height: 100.0
+          min_obstacle_height: -100.0
           clearing: True
           marking: True
           inf_is_valid: true
@@ -284,20 +234,46 @@ local_costmap:
       width: 8 # kuams (旧: 10)
       height: 8 # kuams (旧: 10)
       resolution: 0.05 # kuams (旧: 0.1)
-      footprint: "[ [-0.3, -0.3], [-0.3, 0.3], [0.6, 0.3], [0.6, -0.3] ]"
-      plugins: ["obstacle_layer", "inflation_layer"]
+      footprint: "[ [-0.23, -0.3], [-0.23, 0.3], [0.51, 0.3], [0.51, -0.3] ]" # URDF の外形 + 約 5 cm (旧: 前 0.6 / 後 -0.3)
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_topic: /map_for_costmap
+        map_subscribe_transient_local: True
+      filters: ["binary_filter", "speed_filter"]
+      # 速度制限マスク (<map>_speed.yaml) の場所で最高速度を下げる。マスクが無い地図では何もしない
+      speed_filter:
+        plugin: "nav2_costmap_2d::SpeedFilter"
+        enabled: True
+        filter_info_topic: "/speed_costmap_filter_info"
+        speed_limit_topic: "/speed_limit"   # controller_server の speed_limit_topic (既定 speed_limit) と同じ
+      binary_filter:
+        plugin: "nav2_costmap_2d::BinaryFilter"
+        enabled: True
+        filter_info_topic: "/binary_costmap_filter_info"
+        binary_state_topic: "/binary_state"
+        default_state: False   # マスク外 / マスク未受信のときの状態
+        flip_threshold: 50.0
+        escape_stuck_time: 90.0
+        escape_cmd_vel_topic: "/cmd_vel_smoothed"   # collision_monitor の入力 (ナビが出したい速度)
+        escape_cmd_vel_out_topic: "/cmd_vel"        # collision_monitor の出力 (ロボットに渡る速度)
+        escape_distance: 1.0
+        escape_timeout: 30.0
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
+        # レイヤ全体の高さ判定 (global_frame の z で判定)。scan の高さ判定とは別にあり、既定 0.0/2.0
+        min_obstacle_height: -100.0
+        max_obstacle_height: 100.0
         observation_sources: scan
         scan:
-          topic: /low_scan
+          topic: /avoid_scan   # /low_scan から待機範囲の中の背の高い物を除いたもの (wait_zone_scan_filter)
           obstacle_max_range: 3.5
           obstacle_min_range: 0.0
           raytrace_max_range: 4.0
           raytrace_min_range: 0.0
-          max_obstacle_height: 2.0
-          min_obstacle_height: 0.0
+          max_obstacle_height: 100.0
+          min_obstacle_height: -100.0
           clearing: True
           marking: True
           inf_is_valid: True
@@ -315,6 +291,38 @@ local_costmap:
   local_costmap_rclcpp_node:
     ros__parameters:
       use_sim_time: True
+
+binary_filter_mask_server:
+  ros__parameters:
+    use_sim_time: False
+    frame_id: "map"
+    topic_name: "/binary_filter_mask"
+    # yaml_filename は launch の binary_mask 引数で与える
+
+binary_costmap_filter_info_server:
+  ros__parameters:
+    use_sim_time: False
+    type: 3   # BinaryFilter
+    filter_info_topic: "/binary_costmap_filter_info"
+    mask_topic: "/binary_filter_mask"
+    base: 0.0
+    multiplier: 1.0
+
+speed_filter_mask_server:
+  ros__parameters:
+    use_sim_time: False
+    frame_id: "map"
+    topic_name: "/speed_filter_mask"
+    # yaml_filename は launch の speed_mask 引数で与える
+
+speed_costmap_filter_info_server:
+  ros__parameters:
+    use_sim_time: False
+    type: 1   # SpeedFilter (最高速度に対する割合 [%])
+    filter_info_topic: "/speed_costmap_filter_info"
+    mask_topic: "/speed_filter_mask"
+    base: 0.0
+    multiplier: 1.0   # 速度の上限 [%] = マスクの値 (0 は制限なし)
 
 costmap_filter_info_server:
   ros__parameters:
@@ -389,7 +397,7 @@ waypoint_tools:
     # 通過点では、この距離 [m] まで近づいたら次の waypoint を送り、止まらずに走る。
     # goal_checker の xy_goal_tolerance より大きくすること。
     # stop: true の点と各 YAML の最後の点は、Nav2 の到達判定まで走って停止する。
-    switch_radius: 2.0
+    switch_radius: 2.5 # (旧: 2.0)
     # 失敗した waypoint を再送する回数。
     max_retries: 2
     # true: 再送しても失敗したら次の waypoint へ進む / false: 停止して next_wp を待つ。
@@ -424,7 +432,16 @@ collision_monitor:
     source_timeout: 5.0
     base_shift_correction: True
     stop_pub_timeout: 2.0
-    polygons: ["PolygonSlow"]
+    polygons: ["PolygonStop", "PolygonSlow"]
+    PolygonStop:
+      type: "polygon"
+      points: [2.0, 0.5, 2.0, -0.5, 0.6, -0.5, 0.6, 0.5]
+      action_type: "stop"
+      max_points: 3
+      visualize: True
+      polygon_pub_topic: "polygon_stop"
+      enabled: True
+      sources_names: ["stop_scan"]   # ポリゴンごとのセンサー指定 (navigation2 fork で追加。Jazzy 以降と同じ名前)
     # 機体前端 (x=0.6) から前方 2.0m・左右 0.7m の範囲に障害物があれば速度を 0.5 倍にする (左右 旧: 0.5m)
     PolygonSlow:
       type: "polygon"
@@ -435,8 +452,273 @@ collision_monitor:
       visualize: True
       polygon_pub_topic: "polygon_slowdown"
       enabled: True
-    observation_sources: ["low_scan"]
+      sources_names: ["low_scan"]
+    observation_sources: ["low_scan", "stop_scan"]
     low_scan:
       type: "scan"
       topic: "/low_scan"
       enabled: True
+    stop_scan:
+      type: "scan"
+      topic: "/stop_scan"
+      enabled: True
+
+wait_zone_scan_filter:
+  ros__parameters:
+    use_sim_time: False
+    low_scan_topic: "/low_scan"
+    high_scan_topic: "/high_scan"
+    mask_topic: "/binary_filter_mask"
+    avoid_scan_topic: "/avoid_scan"
+    stop_scan_topic: "/stop_scan"
+    global_frame: "map"
+    mask_threshold: 50.0     # マスクの値がこれより大きい格子が範囲の中 (binary_filter の flip_threshold と同じ)
+    # /stop_scan の点からこの距離 [m] 以内の /low_scan の点を除く。止まる対象は人 (肩幅 0.4〜0.5 m) なので、
+    # high_scan に映らない横の面の点も除けるようにする (0.5 m 角の箱で最大 0.55 m 離れた点が残った。旧: 0.35)
+    match_radius: 0.6
+    high_scan_timeout: 0.3   # /low_scan と時刻がこれ以上 [s] 離れた /high_scan は使わない
+    # BinaryFilter の escape 中 (ロボットが範囲の中なのに /binary_state が false) は分けずに通し、
+    # 置いたままの背の高い物をコストマップで避けて抜けられるようにする (ロボットがその範囲を出るまで)
+    binary_state_topic: "/binary_state"
+    robot_frame: "base_link"
+    escape_detect_time: 0.5  # 範囲の中で /binary_state が false のまま、この時間 [s] で escape とみなす
+
+# ---- ndt_localization ----
+# bringup_launch.py はこのファイルを ndt_localization.launch.py の全 *_param_path に渡す。
+# 各ノードは自分の完全修飾名の節だけを読むので、/**: は使わないこと。
+# 値は ndt_localization/config/*.param.yaml と同じ。ndt_scan_matcher の ndt.max_iterations
+# （tsudanuma.pcd と tsudanuma_3d_data_2 で調整）と、score_estimation の NVTL のしきい値
+# （tsukuba2026.pcd と short2 で調整）だけ変更している。
+
+# ---- vehicle_velocity_converter ----
+# Reference: autoware_core (commit e0a8ab84)
+#   sensing/autoware_vehicle_velocity_converter/config/vehicle_velocity_converter.param.yaml
+# Same names and values. The input is the wheel nav_msgs/Odometry (/odom), whose twist has no covariance,
+# so the covariance comes from these standard deviations.
+/sensing/vehicle_velocity_converter:
+  ros__parameters:
+    speed_scale_factor: 1.0  # [.]
+    velocity_stddev_xx: 0.2  # [m/s]
+    angular_velocity_stddev_zz: 0.1  # [rad/s]
+
+# ---- imu_corrector ----
+# Reference: autoware_universe (commit 2ee1a85)
+#   sensing/autoware_imu_corrector/config/imu_corrector.param.yaml (same names and values)
+# The ADIS16465 driver (adi_driver2) publishes an all-zero angular_velocity_covariance, which makes the EKF trust
+# the gyro completely and reject the twist; these standard deviations replace it.
+/sensing/imu/imu_corrector:
+  ros__parameters:
+    angular_velocity_offset_x: 0.0    # [rad/s]
+    angular_velocity_offset_y: 0.0    # [rad/s]
+    angular_velocity_offset_z: 0.0    # [rad/s]
+    angular_velocity_stddev_xx: 0.03  # [rad/s]
+    angular_velocity_stddev_yy: 0.03  # [rad/s]
+    angular_velocity_stddev_zz: 0.03  # [rad/s]
+    acceleration_stddev: 10000.0
+
+# ---- gyro_odometer ----
+# Reference: autoware_core (commit e0a8ab84)
+#   localization/autoware_gyro_odometer/config/gyro_odometer.param.yaml (same names and values)
+/localization/twist_estimator/gyro_odometer:
+  ros__parameters:
+    output_frame: "base_link"
+    message_timeout_sec: 0.2
+
+# ---- odometry_integrator ----
+# (this package only) Integrates the gyro_odometer twist into odom->base_link and /odometry/filtered
+# for Nav2, replacing the odom-frame robot_localization EKF.
+/localization/util/odometry_integrator:
+  ros__parameters:
+    odom_frame_id: odom
+    base_frame_id: base_link
+    publish_tf: true
+    # A twist is integrated over the interval since the previous one (like the odom-frame EKF predicting
+    # through a dropout). Only intervals longer than this are skipped [s].
+    max_dt: 2.0
+
+# ---- ndt_scan_matcher ----
+# Reference: autoware_core (commit e0a8ab84)
+#   localization/autoware_ndt_scan_matcher/config/ndt_scan_matcher.param.yaml
+# Same names and defaults for the ported parameters; see hyper_parameters.hpp for what is not
+# ported and what is "(this package only)".
+/localization/pose_estimator/ndt_scan_matcher:
+  ros__parameters:
+    frame:
+      base_frame: base_link
+      map_frame: map
+
+    # (this package only) replaces the map_loader node / dynamic_map_loading
+    # bringup_launch.py の pcd_map（ndt_localization.launch.py の map_path）で上書きされる。
+    map:
+      path: ""
+
+    sensor_points:
+      timeout_sec: 1.0
+      # Scans whose farthest point (after preprocessing) is closer than this are skipped.
+      required_distance: 10.0
+      # (this package only) in-process voxel grid downsampling in the sensor frame; autoware_core
+      # does this in a separate node (autoware_downsample_filters voxel_grid_downsample_filter,
+      # voxel_size_x/y/z: 1.5) before ndt_scan_matcher.
+      voxel_size: 1.5
+
+    # autoware_ndt_scan_matcher defaults.
+    ndt:
+      trans_epsilon: 0.01
+      step_size: 0.1
+      resolution: 2.0
+      # tsudanuma_3d_data_2 で調整（既定 30）。収束しないと EKF が更新されず毎回同じ初期値から解くため、
+      # 反復回数 x step_size が初期位置ずれの収束域になる。60 で 1.8 m/15° のずれから復帰する。
+      # 追従中の反復は平均 2.6 回なので処理時間はほぼ変わらない（p99 15 ms）。
+      max_iterations: 60
+      num_threads: 4
+
+    validation:
+      # Initial guess comes from the map-frame EKF (robot_localization) odometry.
+      initial_pose_timeout_sec: 1.0
+      initial_pose_distance_tolerance_m: 10.0
+      # The next two only produce diagnostics warnings.
+      initial_to_result_distance_tolerance_m: 3.0
+      critical_upper_bound_exe_time_ms: 100.0
+      skipping_publish_num: 5
+
+    score_estimation:
+      # 0: transform probability (TP), 1: nearest voxel transformation likelihood (NVTL)
+      converged_param_type: 1
+      converged_param_transform_probability: 3.0
+      # tsukuba2026.pcd と short2 で調整（既定 2.3）。この地図ではスキャンの重なりが 50〜85% 程度しかなく、
+      # 2.3 では正しい位置合わせを棄却して EKF の更新が 2 s 以上止まることが 83 回あった（収束 98.4%）。
+      # 2.1 では 1〜2 回（収束 99.9%）で、誤った位置での収束はなかった。
+      converged_param_nearest_voxel_transformation_likelihood: 2.1
+
+    covariance:
+      # Fixed covariance in base_link (x, y, z, roll, pitch, yaw), rotated into map.
+      output_pose_covariance:
+        [
+          0.0225, 0.0,    0.0,    0.0,      0.0,      0.0,
+          0.0,    0.0225, 0.0,    0.0,      0.0,      0.0,
+          0.0,    0.0,    0.0225, 0.0,      0.0,      0.0,
+          0.0,    0.0,    0.0,    0.000625, 0.0,      0.0,
+          0.0,    0.0,    0.0,    0.0,      0.000625, 0.0,
+          0.0,    0.0,    0.0,    0.0,      0.0,      0.000625,
+        ]
+
+    # Monte Carlo initial pose estimation (ndt_align_srv). autoware_ndt_scan_matcher defaults.
+    initial_pose_estimation:
+      # The number of particles to estimate initial pose
+      particles_num: 200
+      # The number of initial random trials in the TPE (Tree-Structured Parzen Estimator).
+      # This value should be equal to or less than 'particles_num' and more than 0.
+      n_startup_trials: 100
+
+# ---- ekf_localizer ----
+# Reference: autoware_core (commit e0a8ab84)
+#   localization/autoware_ekf_localizer/config/ekf_localizer.param.yaml
+# Same names and values; misc.odom_frame_id is (this package only).
+/localization/pose_twist_fusion_filter/ekf_localizer:
+  ros__parameters:
+    node:
+      show_debug_info: false
+      enable_yaw_bias_estimation: true
+      predict_frequency: 50.0
+      tf_rate: 50.0
+      extend_state_step: 50
+
+    pose_measurement:
+      # for Pose measurement
+      pose_additional_delay: 0.0
+      pose_measure_uncertainty_time: 0.01
+      pose_smoothing_steps: 5
+      max_pose_queue_size: 5 # if multiple measurements arrive within one ekf_dt, this limits must be adjusted.
+      pose_gate_dist: 49.5 # corresponds to significance level = 10^-10
+
+    twist_measurement:
+      # for twist measurement
+      twist_additional_delay: 0.0
+      twist_smoothing_steps: 2
+      max_twist_queue_size: 2 # if multiple measurements arrive within one ekf_dt, this limits must be adjusted.
+      twist_gate_dist: 46.1 # corresponds to significance level = 10^-10
+
+    process_noise:
+      # for process model
+      proc_stddev_yaw_c: 0.005
+      proc_stddev_vx_c: 10.0
+      proc_stddev_wz_c: 5.0
+
+    simple_1d_filter_parameters:
+      #Simple1DFilter parameters
+      z_filter_proc_dev: 5.0
+      roll_filter_proc_dev: 0.1
+      pitch_filter_proc_dev: 0.1
+
+    diagnostics:
+      # for diagnostics
+      pose_no_update_count_threshold_warn: 50
+      pose_no_update_count_threshold_error: 100
+      twist_no_update_count_threshold_warn: 50
+      twist_no_update_count_threshold_error: 100
+      ellipse_scale: 3.0
+      error_ellipse_size: 1.5
+      warn_ellipse_size: 1.2
+      error_ellipse_size_lateral_direction: 0.3
+      warn_ellipse_size_lateral_direction: 0.25
+      # diagnostics publish frequency [Hz] (must be > 0)
+      diagnostics_publish_frequency: 10.0
+
+    misc:
+      # for velocity measurement limitation (Set 0.0 if you want to ignore)
+      threshold_observable_velocity_mps: 0.0 # [m/s]
+      pose_frame_id: "map"
+
+      # (this package only) Publish map->odom (= map->base_link * (odom->base_link)^-1) so that the
+      # odometry keeps odom->base_link for Nav2 (REP-105). An empty string publishes map->base_link
+      # like autoware_core.
+      odom_frame_id: "odom"
+      # (this package only) Skip map->odom while the latest odom->base_link is older than this [s];
+      # composing a stale odom->base_link would shift map->odom by the distance travelled meanwhile.
+      odom_tf_timeout_sec: 0.2
+
+# ---- pose_initializer ----
+# Reference: autoware_core (commit e0a8ab84)
+#   localization/autoware_pose_initializer/config/pose_initializer.param.yaml
+# Only user_defined_initial_pose and output_pose_covariance are used (simplified pose_initializer).
+/localization/util/pose_initializer:
+  ros__parameters:
+    # Startup pose in the map frame: [x, y, z, qx, qy, qz, qw]. In autoware_core this comes from the
+    # initial_pose launch argument; ndt_localization.launch.py overrides it the same way.
+    # RViz "2D Pose Estimate" (/initialpose) re-initializes at any time.
+    user_defined_initial_pose:
+      enable: true
+      # tsudanuma の開始位置（tsudanuma_3d_data_2 の開始時の姿勢）
+      # pose: [-0.3619667887687683, -1.5528738498687744, 0.0, 0.0, 0.0, 0.005384631085286389, 0.9999855027689528]
+      # tsukuba2026 の開始位置（waypoint の始点。ign_box_tsukuba.launch.py のスポーン位置で NDT が収束した姿勢。
+      # z は地図の座標で、シミュレータの世界座標より約 24.9 m 低い）
+      pose: [24.771, 3.349, 0.116, 0.0, 0.0, 0.999131, 0.041684]
+
+    stop_check_duration: 3.0 # [sec]
+    # autoware_core_localization.launch.xml values
+    ekf_enabled: true
+    ndt_enabled: true
+    stop_check_enabled: true
+
+    # from initialpose (Rviz's 2DPoseEstimate); the spread of the NDT initial pose search
+    # (yaw is always searched uniformly over [-pi, pi)). autoware_adapi_adaptors initial_pose_adaptor.
+    initial_pose_particle_covariance:
+      [
+        4.0, 0.0, 0.0,  0.0,  0.0,  0.0,
+        0.0, 4.0, 0.0,  0.0,  0.0,  0.0,
+        0.0, 0.0, 0.01, 0.0,  0.0,  0.0,
+        0.0, 0.0, 0.0,  0.01, 0.0,  0.0,
+        0.0, 0.0, 0.0,  0.0,  0.01, 0.0,
+        0.0, 0.0, 0.0,  0.0,  0.0,  1.0,
+      ]
+
+    # output
+    output_pose_covariance:
+      [
+        1.0, 0.0, 0.0,  0.0,  0.0,  0.0,
+        0.0, 1.0, 0.0,  0.0,  0.0,  0.0,
+        0.0, 0.0, 0.01, 0.0,  0.0,  0.0,
+        0.0, 0.0, 0.0,  0.01, 0.0,  0.0,
+        0.0, 0.0, 0.0,  0.0,  0.01, 0.0,
+        0.0, 0.0, 0.0,  0.0,  0.0,  0.2,
+      ]

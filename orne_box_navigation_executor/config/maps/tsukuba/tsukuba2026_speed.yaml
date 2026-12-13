@@ -1,0 +1,12 @@
+# SpeedFilter mask for tsukuba2026 (same origin/resolution as tsukuba2026_keepout.yaml)
+# mode scale, free_thresh 0 / occupied_thresh 1: mask value = (255 - pixel) / 255 * 100 [%]
+# speed_costmap_filter_info_server type 1 (percent), base 0, multiplier 1: speed limit = mask value [% of max speed], 0 = no limit
+# 50% (0.45 m/s) between wp 43-48 and 141-152,
+# inside the keepout walls and within 5.0 m of the path (then trimmed by hand at the ends near x 21-23, y 97-103 and x 416, y -45 - -41)
+image: tsukuba2026_speed.pgm
+mode: scale
+resolution: 0.1
+origin: [-123.882, -114.664, 0.0]
+negate: 0
+occupied_thresh: 1.0
+free_thresh: 0.0

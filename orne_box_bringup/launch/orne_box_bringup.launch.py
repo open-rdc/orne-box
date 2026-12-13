@@ -3,8 +3,8 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.actions import IncludeLaunchDescription, ExecuteProcess, LogInfo
-from launch.substitutions import Command, FindExecutable, PathJoinSubstitution
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, ExecuteProcess, LogInfo
+from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
 
 def generate_launch_description():
@@ -43,10 +43,6 @@ def generate_launch_description():
         ),
         LogInfo(msg="Launch robot description nodes."),
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource([include_dir, '/robot_localization_ekf.launch.py'])
-        ),
-        LogInfo(msg="Launch robot_localization_ekf node."),
-        IncludeLaunchDescription(
             PythonLaunchDescriptionSource([include_dir, '/teleop.launch.py'])
         ),
         LogInfo(msg="Launch teleop node."),
@@ -55,17 +51,11 @@ def generate_launch_description():
         ),
         LogInfo(msg="Launch IMU node."),
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource([include_dir, '/rfans16_filters.launch.py'])
+            PythonLaunchDescriptionSource([include_dir, '/rfans.launch.py'])
         ),
-        LogInfo(msg="Launch rfans16_filters node."),
+        LogInfo(msg="Launch rfans node."),
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource([include_dir, '/pointcloud_to_laserscan.launch.py'])
-        ),
-        LogInfo(msg="Launch pointcloud_to_laserscan node."),
-        IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(
-                os.path.join(include_dir, 'MID360.launch.py')
-            )
+            PythonLaunchDescriptionSource([include_dir, '/MID360.launch.py'])
         ),
         LogInfo(msg="Launch MID360 driver.")
     ])
